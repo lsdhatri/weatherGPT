@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WeatherGPT</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{--a:#bcd9f5;--b:#f6d9e4;--ink:#17284a;--card:#ffffffcc;--pop:#ffcc4d}
+body.rain{--a:#8fa6c4;--b:#cdd9e8}
+body.sun{--a:#9fd4ff;--b:#ffe3a3}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Bricolage Grotesque',system-ui,sans-serif;color:var(--ink);background:linear-gradient(var(--a),var(--b)) fixed;min-height:100vh;line-height:1.5}
+nav,main{max-width:760px;margin:auto;padding:18px}
+nav{display:flex;gap:18px;flex-wrap:wrap}
+nav b{margin-right:auto;font-size:1.3rem}
+a{color:inherit;text-decoration:none}
+nav a.on{border-bottom:3px solid var(--pop)}
+section{display:none}
+section.on{display:block}
+h1{font-size:clamp(2.4rem,8vw,4.6rem);line-height:1.02;margin:36px 0 16px}
+h2{margin:24px 0 8px}
+.btn,button{font:inherit;font-weight:700;background:var(--ink);color:#fff;border:0;border-radius:40px;padding:12px 22px;cursor:pointer}
+.umb{font-size:6rem;text-align:right}
+#log{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:14px;background:#ffffff55;border-radius:24px}
+.m{background:var(--card);padding:12px 16px;border-radius:20px 20px 20px 4px;max-width:85%;align-self:flex-start;white-space:pre-line}
+.me{align-self:flex-end;background:var(--ink);color:#fff;border-radius:20px 20px 4px 20px}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+input{flex:1;min-width:180px;font:inherit;padding:12px 18px;border-radius:40px;border:2px solid var(--ink)}
+.chip{background:var(--card);color:var(--ink);font-weight:400;padding:7px 14px}
+</style>
+</head>
+<body>
+<nav><b>☂️ WeatherGPT</b><a href="#home">Home</a><a href="#chat">Chat</a><a href="#about">About</a></nav>
+<main>
+<section id="home">
+<h1>Ask the sky what to carry.</h1>
+<p>WeatherGPT is a chat companion that turns the forecast into advice: umbrella, raincoat, sunscreen or a warm layer.</p>
+<p style="margin-top:22px"><a class="btn" href="#chat">Start chatting</a></p>
+<div class="umb">🌦️</div>
+</section>
+<section id="chat">
+<div class="row"><select id="lang" aria-label="Language"><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select><input id="city" aria-label="City" placeholder="Your city"><label><input type="checkbox" id="speak" style="min-width:0"> Read aloud</label></div><br>
+<div id="log" aria-live="polite"></div>
+<div class="row" id="chips">
+<button class="chip">Do I need an umbrella in Mumbai?</button><button class="chip">Crop advice in Mysuru tomorrow</button><button class="chip">Climate trend in Chennai</button>
+<button class="chip">What should I wear in Delhi tomorrow?</button>
+</div>
+<form class="row" id="f"><input id="q" aria-label="Your message" placeholder="Ask about your city…" autocomplete="off"><button type="button" id="mic" aria-label="Speak">🎤</button><button>Send</button></form>
+</section>
+<section id="about">
+<h1>Advice, not just numbers.</h1>
+<h2>How it works</h2>
+<p>You ask in everyday words. WeatherGPT picks out the city and day, fetches the GFS model forecast through Open-Meteo, then applies simple rules for rain, wind, heat, cold and sunlight to suggest what to take.</p>
+<h2>What makes it different</h2>
+<p>A forecast app shows you readings. WeatherGPT answers the question you actually have before stepping out.</p>
+</section>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+function say(t,me){const d=document.createElement('div');d.className='m'+(me?' me':'');d.textContent=t;$('#log').append(d);$('#log').scrollTop=1e9;return d}
+function route(){const h=location.hash.slice(1)||'home';document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===h));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+h))}
+addEventListener('hashchange',route);route();
+const L={
+en:{today:'Today',tom:'Tomorrow',rain:'chance of rain',umb:'☂️ Take an umbrella or raincoat.',no:'👍 No umbrella needed.',sun:'🧴 Use sunscreen and a cap.',water:'💧 Carry water, wear light cotton.',warm:'🧥 Take a warm layer.',hr:'⚠️ Heavy rain risk. Avoid low-lying and flooded roads.',heat:'⚠️ Heat risk. Stay indoors at midday.',wind:'⚠️ Strong winds or thunderstorm. Stay away from trees.',spray:'🌾 Delay spraying and irrigation: rain or wind expected.',field:'🌾 Conditions suit spraying and field work.',city:'Please type your city in the city box.',bad:'I could not get weather for that city. Check the name and your internet.',off:'Alerts are automatic estimates. Follow official IMD warnings.'},
+hi:{today:'आज',tom:'कल',rain:'बारिश की संभावना',umb:'☂️ छाता या रेनकोट साथ रखें।',no:'👍 छाते की ज़रूरत नहीं।',sun:'🧴 सनस्क्रीन लगाएँ और टोपी पहनें।',water:'💧 पानी साथ रखें, हल्के सूती कपड़े पहनें।',warm:'🧥 गरम कपड़ा साथ रखें।',hr:'⚠️ भारी बारिश का खतरा। जलभराव वाली सड़कों से बचें।',heat:'⚠️ लू का खतरा। दोपहर में घर के अंदर रहें।',wind:'⚠️ तेज़ हवा या आँधी-तूफ़ान। पेड़ों से दूर रहें।',spray:'🌾 छिड़काव और सिंचाई टालें: बारिश या तेज़ हवा संभव है।',field:'🌾 छिड़काव और खेत के काम के लिए मौसम ठीक है।',city:'कृपया शहर वाले बॉक्स में अपना शहर लिखें।',bad:'इस शहर का मौसम नहीं मिला। नाम और इंटरनेट जाँचें।',off:'ये स्वचालित अनुमान हैं। IMD की आधिकारिक चेतावनी मानें।'},
+kn:{today:'ಇಂದು',tom:'ನಾಳೆ',rain:'ಮಳೆಯ ಸಾಧ್ಯತೆ',umb:'☂️ ಛತ್ರಿ ಅಥವಾ ರೇನ್‌ಕೋಟ್ ತೆಗೆದುಕೊಂಡು ಹೋಗಿ.',no:'👍 ಛತ್ರಿ ಬೇಕಾಗಿಲ್ಲ.',sun:'🧴 ಸನ್‌ಸ್ಕ್ರೀನ್ ಹಚ್ಚಿ, ಟೋಪಿ ಧರಿಸಿ.',water:'💧 ನೀರು ಕೊಂಡೊಯ್ಯಿರಿ, ಹತ್ತಿ ಬಟ್ಟೆ ಧರಿಸಿ.',warm:'🧥 ಬೆಚ್ಚಗಿನ ಬಟ್ಟೆ ತೆಗೆದುಕೊಳ್ಳಿ.',hr:'⚠️ ಭಾರೀ ಮಳೆಯ ಅಪಾಯ. ನೀರು ನಿಂತ ರಸ್ತೆಗಳನ್ನು ತಪ್ಪಿಸಿ.',heat:'⚠️ ತೀವ್ರ ಶಾಖದ ಅಪಾಯ. ಮಧ್ಯಾಹ್ನ ಒಳಗೇ ಇರಿ.',wind:'⚠️ ಬಿರುಗಾಳಿ ಅಥವಾ ಗುಡುಗು ಮಳೆ. ಮರಗಳಿಂದ ದೂರವಿರಿ.',spray:'🌾 ಸಿಂಪಡಣೆ ಮತ್ತು ನೀರಾವರಿ ಮುಂದೂಡಿ.',field:'🌾 ಹೊಲದ ಕೆಲಸಕ್ಕೆ ಹವಾಮಾನ ಸೂಕ್ತವಾಗಿದೆ.',city:'ದಯವಿಟ್ಟು ನಗರದ ಬಾಕ್ಸ್‌ನಲ್ಲಿ ನಿಮ್ಮ ನಗರ ಬರೆಯಿರಿ.',bad:'ಈ ನಗರದ ಹವಾಮಾನ ಸಿಗಲಿಲ್ಲ. ಹೆಸರು ಮತ್ತು ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ.',off:'ಇವು ಸ್ವಯಂಚಾಲಿತ ಅಂದಾಜುಗಳು. IMD ಅಧಿಕೃತ ಎಚ್ಚರಿಕೆಗಳನ್ನು ಪಾಲಿಸಿ.'}};
+async function get(u,o){const r=await fetch(u,o);if(!r.ok)throw 0;return r.json()}
+async function place(n){const g=await get('https://geocoding-api.open-meteo.com/v1/search?count=1&name='+encodeURIComponent(n));return g.results[0]}
+async function climate(p){
+  const y=new Date().getFullYear()-1;
+  const d=(await get(`https://archive-api.open-meteo.com/v1/archive?latitude=${p.latitude}&longitude=${p.longitude}&start_date=${y-9}-01-01&end_date=${y}-12-31&daily=temperature_2m_max,precipitation_sum&timezone=auto`)).daily;
+  const s={};
+  d.time.forEach((t,i)=>{const a=s[t.slice(0,4)]??={t:0,n:0,r:0};if(d.temperature_2m_max[i]!=null){a.t+=d.temperature_2m_max[i];a.n++}a.r+=d.precipitation_sum[i]||0});
+  return `${p.name}: yearly average high and total rain\n`+Object.entries(s).map(([k,a])=>`${k}: ${(a.t/a.n).toFixed(1)}°C, ${Math.round(a.r)} mm`).join('\n')
+}
+async function ask(text){
+  if(!text.trim())return;
+  say(text,true);
+  const q=text.toLowerCase(),lang=$('#lang').value,s=L[lang];
+  let ai={};
+  try{ai=await get('/api/parse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})})}catch(e){}
+  const m=q.match(/\b(?:in|at|for)\s+([a-z]+)/);
+  const name=ai.city||(m&&!['the','my','today','tomorrow'].includes(m[1])?m[1]:'')||$('#city').value.trim();
+  if(!name)return say(s.city);
+  const b=say('…');
+  try{
+    const p=await place(name);$('#city').value=p.name;
+    if(ai.intent==='climate'||/climate|trend|histor|जलवायु|ಹವಾಮಾನ ಇತಿಹಾಸ/.test(q)){b.textContent=await climate(p);return}
+    const i=ai.day??(/tomorrow|कल|ನಾಳೆ/.test(q)?1:0);
+    const d=(await get(`https://api.open-meteo.com/v1/gfs?latitude=${p.latitude}&longitude=${p.longitude}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max&timezone=auto&forecast_days=2`)).daily;
+    const hi=d.temperature_2m_max[i],lo=d.temperature_2m_min[i],pr=d.precipitation_probability_max[i],mm=d.precipitation_sum[i],w=d.wind_speed_10m_max[i];
+    const out=[`${i?s.tom:s.today}, ${p.name}: ${Math.round(lo)}–${Math.round(hi)}°C, ${s.rain} ${pr}% (GFS)`];
+    if(mm>=64.5)out.push(s.hr);
+    if(hi>=40)out.push(s.heat);
+    if(w>=50||d.weather_code[i]>=95)out.push(s.wind);
+    out.push(pr>=40?s.umb:s.no);
+    if(d.uv_index_max[i]>=6)out.push(s.sun);
+    if(hi>=33)out.push(s.water);
+    if(lo<=16)out.push(s.warm);
+    if(ai.intent==='farm'||/farm|crop|spray|खेत|फसल|ಬೆಳೆ|ಹೊಲ/.test(q))out.push(pr>=50||w>=20?s.spray:s.field);
+    out.push(s.off);
+    document.body.className=pr>=50?'rain':'sun';
+    b.textContent=out.join('\n');
+    if($('#speak').checked){const u=new SpeechSynthesisUtterance(b.textContent);u.lang=lang+'-IN';speechSynthesis.speak(u)}
+  }catch(e){b.textContent=s.bad}
+}
+$('#f').onsubmit=e=>{e.preventDefault();ask($('#q').value);$('#q').value=''};
+$('#chips').onclick=e=>{if(e.target.matches('button'))ask(e.target.textContent)};
+$('#mic').onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return say('Voice input is not supported in this browser. Try Chrome.');const r=new R();r.lang=$('#lang').value+'-IN';r.onresult=e=>ask(e.results[0][0].transcript);r.onerror=()=>say('I could not hear you. Allow the microphone and try again.');r.start()};
+say('Hi! Enter your city, then ask about today, tomorrow, farming or climate trends.');
+</script>
+</body>
+</html>
