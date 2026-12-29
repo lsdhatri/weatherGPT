@@ -1,34 +1,19 @@
-# Run: pip install fastapi uvicorn httpx  ->  uvicorn app:app
-# Set LLM_URL (an OpenAI-compatible chat completions URL), LLM_MODEL, LLM_KEY
-import os, json, httpx
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pathlib import Path
+import streamlit as st
 
-app = FastAPI()
-PROMPT = ('Extract from the weather question, in any Indian language. Reply only with JSON: '
-          '{"city": English city name or null, "day": 0 today, 1 tomorrow, '
-          '"intent": "forecast", "farm" or "climate"}')
+st.set_page_config(page_title="WeatherGPT", page_icon="☂️", layout="wide")
 
-class Query(BaseModel):
-    text: str
+# Inside an iframe, "#chat" links would reload the whole app, so switch pages in place.
+NAV = """<script>
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a) return;
+  e.preventDefault();
+  const id = a.getAttribute('href').slice(1);
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('nav a').forEach(n => n.classList.toggle('on', n.getAttribute('href') === '#' + id));
+});
+</script></body>"""
 
-@app.get("/")
-def home():
-    return FileResponse("index.html")
-
-@app.post("/api/parse")
-async def parse(q: Query):
-    try:
-        async with httpx.AsyncClient(timeout=15) as c:
-            r = await c.post(os.environ["LLM_URL"],
-                headers={"Authorization": f"Bearer {os.getenv('LLM_KEY', '')}"},
-                json={"model": os.environ["LLM_MODEL"], "messages": [
-                    {"role": "system", "content": PROMPT},
-                    {"role": "user", "content": q.text[:500]}]})
-        r.raise_for_status()
-        out = r.json()["choices"][0]["message"]["content"]
-        d = json.loads(out[out.index("{"):out.rindex("}") + 1])
-        return {"city": d.get("city"), "day": 1 if d.get("day") == 1 else 0, "intent": d.get("intent")}
-    except Exception:
-        raise HTTPException(503, "LLM unavailable")  # the page falls back to rules
+html = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+st.iframe(html.replace("</body>", NAV), height=850)
